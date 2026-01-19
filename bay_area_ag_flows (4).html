@@ -1,0 +1,1179 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Bay Area Agricultural Flows | Network Visualization</title>
+    
+    <!-- ArcGIS JS SDK -->
+    <link rel="stylesheet" href="https://js.arcgis.com/4.28/esri/themes/dark/main.css">
+    <script src="https://js.arcgis.com/4.28/"></script>
+    
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;700&family=Space+Grotesk:wght@400;600;700&display=swap" rel="stylesheet">
+    
+    <style>
+        :root {
+            --bg-dark: #0a0a0f;
+            --bg-panel: #12121a;
+            --accent-orange: #ff6b35;
+            --accent-blue: #00d4ff;
+            --accent-green: #00ff88;
+            --accent-purple: #a855f7;
+            --accent-yellow: #fbbf24;
+            --text-primary: #f0f0f5;
+            --text-secondary: #8888aa;
+            --border-color: #2a2a3a;
+        }
+        
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        
+        body {
+            font-family: 'Space Grotesk', sans-serif;
+            background: var(--bg-dark);
+            color: var(--text-primary);
+            overflow: hidden;
+        }
+        
+        #viewDiv {
+            position: absolute;
+            top: 0; left: 0; right: 0; bottom: 0;
+            background: var(--bg-dark);
+        }
+        
+        .header {
+            position: absolute;
+            top: 0; left: 0; right: 0;
+            z-index: 100;
+            background: linear-gradient(180deg, rgba(10,10,15,0.95) 0%, rgba(10,10,15,0) 100%);
+            padding: 24px 32px;
+            pointer-events: none;
+        }
+        
+        .header-content { pointer-events: auto; }
+        
+        .header h1 {
+            font-size: 28px;
+            font-weight: 700;
+            letter-spacing: -0.5px;
+            margin-bottom: 4px;
+        }
+        
+        .header h1 span { color: var(--accent-orange); }
+        
+        .header p {
+            font-size: 14px;
+            color: var(--text-secondary);
+            font-family: 'JetBrains Mono', monospace;
+        }
+        
+        .side-panel {
+            position: absolute;
+            top: 100px; left: 24px;
+            width: 340px;
+            background: var(--bg-panel);
+            border: 1px solid var(--border-color);
+            border-radius: 12px;
+            z-index: 100;
+            overflow: hidden;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.5);
+            max-height: calc(100vh - 140px);
+            overflow-y: auto;
+        }
+        
+        .panel-section {
+            padding: 20px;
+            border-bottom: 1px solid var(--border-color);
+        }
+        
+        .panel-section:last-child { border-bottom: none; }
+        
+        .panel-title {
+            font-size: 11px;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 1.5px;
+            color: var(--text-secondary);
+            margin-bottom: 16px;
+        }
+        
+        .big-stat {
+            text-align: center;
+            padding: 24px 20px;
+            background: linear-gradient(135deg, rgba(255,107,53,0.1) 0%, rgba(255,107,53,0.02) 100%);
+            border-bottom: 1px solid var(--border-color);
+            animation: glow-pulse 3s ease-in-out infinite;
+        }
+        
+        @keyframes glow-pulse {
+            0%, 100% { box-shadow: 0 0 20px rgba(255,107,53,0.3); }
+            50% { box-shadow: 0 0 40px rgba(255,107,53,0.6), 0 0 60px rgba(255,107,53,0.3); }
+        }
+        
+        .big-stat-number {
+            font-size: 72px;
+            font-weight: 700;
+            color: var(--accent-orange);
+            line-height: 1;
+            text-shadow: 0 0 60px rgba(255,107,53,0.4);
+        }
+        
+        .big-stat-label {
+            font-size: 14px;
+            color: var(--text-secondary);
+            margin-top: 8px;
+        }
+        
+        .big-stat-sublabel {
+            font-size: 12px;
+            font-family: 'JetBrains Mono', monospace;
+            color: var(--accent-orange);
+            margin-top: 4px;
+            opacity: 0.8;
+        }
+        
+        .toggle-group {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+        
+        .toggle-btn {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 12px 16px;
+            background: rgba(255,255,255,0.02);
+            border: 1px solid var(--border-color);
+            border-radius: 8px;
+            cursor: pointer;
+            transition: all 0.2s ease;
+        }
+        
+        .toggle-btn:hover {
+            background: rgba(255,255,255,0.05);
+            border-color: var(--text-secondary);
+        }
+        
+        .toggle-btn.active {
+            border-color: var(--accent-blue);
+            background: rgba(0,212,255,0.1);
+        }
+        
+        .toggle-btn-left {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+        
+        .toggle-indicator {
+            width: 12px; height: 12px;
+            border-radius: 50%;
+            border: 2px solid var(--border-color);
+            transition: all 0.2s ease;
+        }
+        
+        .toggle-btn.active .toggle-indicator {
+            background: var(--accent-blue);
+            border-color: var(--accent-blue);
+            box-shadow: 0 0 12px var(--accent-blue);
+        }
+        
+        .toggle-label { font-size: 13px; font-weight: 500; }
+        
+        .toggle-value {
+            font-size: 12px;
+            font-family: 'JetBrains Mono', monospace;
+            color: var(--text-secondary);
+        }
+        
+        .checkbox-toggle {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            padding: 12px 16px;
+            background: rgba(255,255,255,0.02);
+            border: 1px solid var(--border-color);
+            border-radius: 8px;
+            cursor: pointer;
+            transition: all 0.2s ease;
+        }
+        
+        .checkbox-toggle:hover { background: rgba(255,255,255,0.05); }
+        
+        .checkbox-toggle.active {
+            border-color: var(--accent-green);
+            background: rgba(0,255,136,0.1);
+        }
+        
+        .checkbox-box {
+            width: 18px; height: 18px;
+            border: 2px solid var(--border-color);
+            border-radius: 4px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: all 0.2s ease;
+        }
+        
+        .checkbox-toggle.active .checkbox-box {
+            background: var(--accent-green);
+            border-color: var(--accent-green);
+        }
+        
+        .checkbox-box::after {
+            content: "✓";
+            color: var(--bg-dark);
+            font-size: 12px;
+            font-weight: bold;
+            opacity: 0;
+            transition: opacity 0.2s ease;
+        }
+        
+        .checkbox-toggle.active .checkbox-box::after { opacity: 1; }
+        
+        .checkbox-label { font-size: 13px; font-weight: 500; }
+        
+        .stats-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 12px;
+        }
+        
+        .stat-card {
+            padding: 16px;
+            background: rgba(255,255,255,0.02);
+            border: 1px solid var(--border-color);
+            border-radius: 8px;
+        }
+        
+        .stat-card-value {
+            font-size: 24px;
+            font-weight: 700;
+            font-family: 'JetBrains Mono', monospace;
+        }
+        
+        .stat-card-label {
+            font-size: 11px;
+            color: var(--text-secondary);
+            margin-top: 4px;
+        }
+        
+        .stat-card.orange .stat-card-value { color: var(--accent-orange); }
+        .stat-card.blue .stat-card-value { color: var(--accent-blue); }
+        .stat-card.green .stat-card-value { color: var(--accent-green); }
+        .stat-card.purple .stat-card-value { color: var(--accent-purple); }
+        
+        .legend-items { display: flex; flex-direction: column; gap: 10px; }
+        
+        .legend-item { display: flex; align-items: center; gap: 12px; }
+        
+        .legend-line { width: 32px; height: 4px; border-radius: 2px; }
+        
+        .legend-line.truck { background: var(--accent-orange); box-shadow: 0 0 8px var(--accent-orange); }
+        .legend-line.rail { background: var(--accent-blue); box-shadow: 0 0 8px var(--accent-blue); }
+        .legend-line.imports { background: var(--accent-yellow); box-shadow: 0 0 8px var(--accent-yellow); }
+        
+        .legend-text { font-size: 12px; color: var(--text-secondary); }
+        
+        .flow-tooltip {
+            position: fixed;
+            background: var(--bg-panel);
+            border: 1px solid var(--accent-orange);
+            border-radius: 8px;
+            padding: 16px;
+            z-index: 1000;
+            pointer-events: none;
+            opacity: 0;
+            transition: opacity 0.15s ease;
+            min-width: 280px;
+            max-width: 340px;
+            box-shadow: 0 10px 40px rgba(0,0,0,0.6);
+        }
+        
+        .flow-tooltip.visible { opacity: 1; }
+        
+        .flow-tooltip-title {
+            font-size: 14px;
+            font-weight: 600;
+            color: var(--accent-orange);
+            margin-bottom: 12px;
+            padding-bottom: 8px;
+            border-bottom: 1px solid var(--border-color);
+        }
+        
+        .flow-tooltip-row {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 6px;
+            font-size: 12px;
+        }
+        
+        .flow-tooltip-label { color: var(--text-secondary); }
+        
+        .flow-tooltip-value {
+            font-family: 'JetBrains Mono', monospace;
+            color: var(--text-primary);
+            font-weight: 600;
+        }
+        
+        .flow-tooltip-value.highlight { color: var(--accent-orange); }
+        
+        .tooltip-commodities {
+            margin-top: 12px;
+            padding-top: 12px;
+            border-top: 1px solid var(--border-color);
+        }
+        
+        .tooltip-commodities.hidden { display: none; }
+        
+        .tooltip-commodities-title {
+            font-size: 11px;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            color: var(--text-secondary);
+            margin-bottom: 10px;
+        }
+        
+        .commodity-bar {
+            display: flex;
+            align-items: center;
+            margin-bottom: 6px;
+            font-size: 11px;
+        }
+        
+        .commodity-name {
+            width: 110px;
+            color: var(--text-secondary);
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+        
+        .commodity-bar-track {
+            flex: 1;
+            height: 6px;
+            background: rgba(255,255,255,0.1);
+            border-radius: 3px;
+            margin: 0 8px;
+            overflow: hidden;
+        }
+        
+        .commodity-bar-fill {
+            height: 100%;
+            border-radius: 3px;
+        }
+        
+        .commodity-pct {
+            width: 36px;
+            text-align: right;
+            font-family: 'JetBrains Mono', monospace;
+            color: var(--text-primary);
+        }
+        
+        .info-panel {
+            position: absolute;
+            bottom: 24px; right: 24px;
+            width: 320px;
+            background: var(--bg-panel);
+            border: 1px solid var(--border-color);
+            border-radius: 12px;
+            z-index: 100;
+            padding: 20px;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.5);
+            max-height: calc(100vh - 200px);
+            overflow-y: auto;
+        }
+        
+        .info-panel h3 { font-size: 14px; font-weight: 600; margin-bottom: 16px; }
+        
+        .region-block {
+            margin-bottom: 16px;
+            padding-bottom: 12px;
+            border-bottom: 1px solid var(--border-color);
+        }
+        
+        .region-block:last-child {
+            margin-bottom: 0;
+            padding-bottom: 0;
+            border-bottom: none;
+        }
+        
+        .region-header {
+            font-size: 12px;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            margin-bottom: 10px;
+            padding: 6px 10px;
+            border-radius: 4px;
+        }
+        
+        .region-header.california {
+            background: rgba(255, 107, 53, 0.2);
+            color: var(--accent-orange);
+        }
+        
+        .region-header.domestic {
+            background: rgba(0, 212, 255, 0.2);
+            color: var(--accent-blue);
+        }
+        
+        .region-header.imports {
+            background: rgba(251, 191, 36, 0.2);
+            color: var(--accent-yellow);
+        }
+        
+        .commodity-stat {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 6px 0;
+            font-size: 11px;
+        }
+        
+        .comm-name {
+            color: var(--text-secondary);
+        }
+        
+        .comm-val {
+            font-family: 'JetBrains Mono', monospace;
+            color: var(--text-primary);
+            font-size: 10px;
+        }
+        
+        .source-bar {
+            position: absolute;
+            bottom: 8px; left: 50%;
+            transform: translateX(-50%);
+            z-index: 50;
+            font-size: 10px;
+            font-family: 'JetBrains Mono', monospace;
+            color: var(--text-secondary);
+            opacity: 0.6;
+            white-space: nowrap;
+        }
+        
+        .loading {
+            position: absolute;
+            top: 50%; left: 50%;
+            transform: translate(-50%, -50%);
+            z-index: 200;
+            text-align: center;
+        }
+        
+        .loading-spinner {
+            width: 48px; height: 48px;
+            border: 3px solid var(--border-color);
+            border-top-color: var(--accent-orange);
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+            margin: 0 auto 16px;
+        }
+        
+        @keyframes spin { to { transform: rotate(360deg); } }
+        
+        .callout-banner {
+            position: absolute;
+            top: 80px; right: 24px;
+            background: linear-gradient(135deg, rgba(255,107,53,0.2) 0%, rgba(255,107,53,0.05) 100%);
+            border: 1px solid var(--accent-orange);
+            border-radius: 8px;
+            padding: 16px 24px;
+            z-index: 100;
+            max-width: 320px;
+        }
+        
+        .callout-banner h4 {
+            font-size: 14px;
+            font-weight: 600;
+            color: var(--accent-orange);
+            margin-bottom: 6px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        
+        .callout-banner h4::before {
+            content: "●";
+            animation: blink 1.5s infinite;
+        }
+        
+        @keyframes blink {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.3; }
+        }
+        
+        .callout-banner p {
+            font-size: 12px;
+            color: var(--text-secondary);
+            line-height: 1.5;
+        }
+        
+        @media (max-width: 768px) {
+            .side-panel {
+                width: calc(100% - 48px);
+                top: auto; bottom: 24px;
+                max-height: 50vh;
+            }
+            .info-panel, .callout-banner { display: none; }
+        }
+    </style>
+</head>
+<body>
+    <div id="viewDiv"></div>
+    
+    <div class="loading" id="loading">
+        <div class="loading-spinner"></div>
+        <div>Loading flow data...</div>
+    </div>
+    
+    <div class="flow-tooltip" id="flowTooltip">
+        <div class="flow-tooltip-title" id="tooltipTitle">Origin Name</div>
+        <div class="flow-tooltip-row">
+            <span class="flow-tooltip-label">Tonnage</span>
+            <span class="flow-tooltip-value highlight" id="tooltipTons">0</span>
+        </div>
+        <div class="flow-tooltip-row">
+            <span class="flow-tooltip-label">Value</span>
+            <span class="flow-tooltip-value" id="tooltipValue">$0</span>
+        </div>
+        <div class="flow-tooltip-row">
+            <span class="flow-tooltip-label">Primary Mode</span>
+            <span class="flow-tooltip-value" id="tooltipMode">Truck</span>
+        </div>
+        <div class="tooltip-commodities" id="tooltipCommodities">
+            <div class="tooltip-commodities-title">Commodity Breakdown (8 Categories)</div>
+            <div id="commodityBars"></div>
+        </div>
+    </div>
+    
+    <div class="header">
+        <div class="header-content">
+            <h1>Bay Area <span>Agricultural Flows</span></h1>
+            <p>FAF5 Commodity Flow Data // 2024 Estimates // ~40M tons annually</p>
+        </div>
+    </div>
+    
+    <div class="callout-banner">
+        <h4>Key Insight</h4>
+        <p><strong>89% of all agricultural products</strong> entering the Bay Area arrive by truck, with <strong>79% originating from within California</strong> — primarily the Central Valley, Sacramento, and the Central Coast.</p>
+    </div>
+    
+    <div class="side-panel">
+        <div class="big-stat">
+            <div class="big-stat-number">89%</div>
+            <div class="big-stat-label">Transported by Truck</div>
+            <div class="big-stat-sublabel">29.3M tons from within California</div>
+        </div>
+        
+        <div class="panel-section">
+            <div class="panel-title">View Mode</div>
+            <div class="toggle-group">
+                <div class="toggle-btn active" data-view="all" onclick="setView('all')">
+                    <div class="toggle-btn-left">
+                        <div class="toggle-indicator"></div>
+                        <span class="toggle-label">All Flows</span>
+                    </div>
+                    <span class="toggle-value">40.0M tons</span>
+                </div>
+                <div class="toggle-btn" data-view="california" onclick="setView('california')">
+                    <div class="toggle-btn-left">
+                        <div class="toggle-indicator"></div>
+                        <span class="toggle-label">California Only</span>
+                    </div>
+                    <span class="toggle-value">26.1M tons</span>
+                </div>
+                <div class="toggle-btn" data-view="domestic" onclick="setView('domestic')">
+                    <div class="toggle-btn-left">
+                        <div class="toggle-indicator"></div>
+                        <span class="toggle-label">Other US States</span>
+                    </div>
+                    <span class="toggle-value">6.7M tons</span>
+                </div>
+                <div class="toggle-btn" data-view="imports" onclick="setView('imports')">
+                    <div class="toggle-btn-left">
+                        <div class="toggle-indicator"></div>
+                        <span class="toggle-label">International Imports</span>
+                    </div>
+                    <span class="toggle-value">3.2M tons</span>
+                </div>
+            </div>
+        </div>
+        
+        <div class="panel-section">
+            <div class="panel-title">Display Options</div>
+            <div class="checkbox-toggle active" id="commodityToggle" onclick="toggleCommodityDisplay()">
+                <div class="checkbox-box"></div>
+                <span class="checkbox-label">Show Commodity Breakdown on Hover</span>
+            </div>
+        </div>
+        
+        <div class="panel-section">
+            <div class="panel-title">Summary Statistics</div>
+            <div class="stats-grid">
+                <div class="stat-card orange">
+                    <div class="stat-card-value">$74.6B</div>
+                    <div class="stat-card-label">Total Value</div>
+                </div>
+                <div class="stat-card blue">
+                    <div class="stat-card-value">82%</div>
+                    <div class="stat-card-label">Domestic</div>
+                </div>
+                <div class="stat-card green">
+                    <div class="stat-card-value">8</div>
+                    <div class="stat-card-label">Commodity Types</div>
+                </div>
+                <div class="stat-card purple">
+                    <div class="stat-card-value">5</div>
+                    <div class="stat-card-label">Transport Modes</div>
+                </div>
+            </div>
+        </div>
+        
+        <div class="panel-section">
+            <div class="panel-title">Legend</div>
+            <div class="legend-items">
+                <div class="legend-item">
+                    <div class="legend-line truck"></div>
+                    <span class="legend-text">Truck (89.1%)</span>
+                </div>
+                <div class="legend-item">
+                    <div class="legend-line rail"></div>
+                    <span class="legend-text">Rail (6.5%)</span>
+                </div>
+                <div class="legend-item">
+                    <div class="legend-line imports"></div>
+                    <span class="legend-text">International Imports</span>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <div class="info-panel" id="infoPanel">
+        <h3>Top Commodities by Region</h3>
+        <div class="region-stats" id="regionStats">
+            <div class="region-block">
+                <div class="region-header california">California</div>
+                <div class="commodity-stat"><span class="comm-name">Other Foodstuffs</span><span class="comm-val">10.2M tons · $15.8B</span></div>
+                <div class="commodity-stat"><span class="comm-name">Alcoholic Beverages</span><span class="comm-val">4.7M tons · $13.5B</span></div>
+                <div class="commodity-stat"><span class="comm-name">Animal Feed</span><span class="comm-val">4.9M tons · $3.2B</span></div>
+            </div>
+            <div class="region-block">
+                <div class="region-header domestic">Other US States</div>
+                <div class="commodity-stat"><span class="comm-name">Cereal Grains</span><span class="comm-val">2.4M tons · $420M</span></div>
+                <div class="commodity-stat"><span class="comm-name">Other Foodstuffs</span><span class="comm-val">1.8M tons · $1.9B</span></div>
+                <div class="commodity-stat"><span class="comm-name">Meat/Seafood</span><span class="comm-val">1.1M tons · $1.4B</span></div>
+            </div>
+            <div class="region-block">
+                <div class="region-header imports">International</div>
+                <div class="commodity-stat"><span class="comm-name">Other Ag Products</span><span class="comm-val">1.4M tons · $2.1B</span></div>
+                <div class="commodity-stat"><span class="comm-name">Other Foodstuffs</span><span class="comm-val">0.9M tons · $2.0B</span></div>
+                <div class="commodity-stat"><span class="comm-name">Meat/Seafood</span><span class="comm-val">0.5M tons · $1.2B</span></div>
+            </div>
+        </div>
+    </div>
+    
+    <div class="source-bar">
+        Source: USDOT Bureau of Transportation Statistics, Freight Analysis Framework 5.7.1 (FAF5) // 2024 Estimates
+    </div>
+
+    <script>
+        let showCommodities = true;
+        
+        const commodityColors = {
+            'Live animals/fish': '#ff6b6b',
+            'Cereal grains': '#feca57',
+            'Other ag products': '#48dbfb',
+            'Animal feed': '#ff9ff3',
+            'Meat/seafood': '#ff6b35',
+            'Milled grain': '#1dd1a1',
+            'Other foodstuffs': '#a29bfe',
+            'Alcoholic beverages': '#fd79a8'
+        };
+        
+        function formatTonnage(tons) {
+            const actualTons = tons * 1000;
+            if (actualTons >= 1e9) return (actualTons / 1e9).toFixed(1) + 'B tons';
+            if (actualTons >= 1e6) return (actualTons / 1e6).toFixed(1) + 'M tons';
+            if (actualTons >= 1e3) return (actualTons / 1e3).toFixed(0) + 'K tons';
+            return actualTons.toFixed(0) + ' tons';
+        }
+        
+        function formatValue(value) {
+            if (value >= 1000) return '$' + (value / 1000).toFixed(1) + 'B';
+            return '$' + value.toFixed(0) + 'M';
+        }
+        
+        function formatMode(mode) {
+            return { 'truck': 'Truck', 'rail': 'Rail', 'water': 'Water', 'air': 'Air', 'import': 'Ship/Multiple' }[mode] || mode;
+        }
+        
+        window.toggleCommodityDisplay = function() {
+            showCommodities = !showCommodities;
+            document.getElementById('commodityToggle').classList.toggle('active', showCommodities);
+            document.getElementById('tooltipCommodities').classList.toggle('hidden', !showCommodities);
+        };
+        
+        require([
+            "esri/Map", "esri/views/MapView", "esri/Graphic", "esri/layers/GraphicsLayer",
+            "esri/geometry/Point", "esri/geometry/Polyline",
+            "esri/symbols/SimpleLineSymbol", "esri/symbols/SimpleMarkerSymbol"
+        ], function(Map, MapView, Graphic, GraphicsLayer, Point, Polyline, SimpleLineSymbol, SimpleMarkerSymbol) {
+            
+            const bayAreaCoords = [-122.4194, 37.7749];
+            
+            const flowData = {
+                california: [
+                    { name: "San Francisco Bay Area", coords: [-122.0, 37.5], tons: 14911, value: 29253, mode: "truck",
+                      commodities: { 'Other foodstuffs': 34, 'Alcoholic beverages': 21, 'Animal feed': 20, 'Other ag products': 10, 'Milled grain': 7, 'Meat/seafood': 4, 'Cereal grains': 3, 'Live animals/fish': 1 }},
+                    { name: "Rest of California", coords: [-121.0, 36.5], tons: 6135, value: 6404, mode: "truck",
+                      commodities: { 'Other ag products': 35, 'Other foodstuffs': 25, 'Animal feed': 15, 'Cereal grains': 10, 'Milled grain': 8, 'Alcoholic beverages': 4, 'Meat/seafood': 2, 'Live animals/fish': 1 }},
+                    { name: "Central Valley (Fresno)", coords: [-119.7726, 36.7378], tons: 1899, value: 1912, mode: "truck",
+                      commodities: { 'Other ag products': 40, 'Other foodstuffs': 20, 'Animal feed': 15, 'Alcoholic beverages': 14, 'Meat/seafood': 5, 'Milled grain': 4, 'Cereal grains': 1, 'Live animals/fish': 1 }},
+                    { name: "Sacramento", coords: [-121.4944, 38.5816], tons: 1566, value: 2034, mode: "truck",
+                      commodities: { 'Other foodstuffs': 45, 'Milled grain': 15, 'Other ag products': 14, 'Cereal grains': 10, 'Alcoholic beverages': 5, 'Meat/seafood': 5, 'Animal feed': 4, 'Live animals/fish': 2 }},
+                    { name: "Los Angeles", coords: [-118.2437, 34.0522], tons: 1552, value: 3475, mode: "truck",
+                      commodities: { 'Other foodstuffs': 35, 'Other ag products': 20, 'Meat/seafood': 15, 'Milled grain': 12, 'Alcoholic beverages': 8, 'Animal feed': 5, 'Cereal grains': 4, 'Live animals/fish': 1 }},
+                    { name: "San Diego", coords: [-117.1611, 32.7157], tons: 73, value: 272, mode: "truck",
+                      commodities: { 'Other ag products': 40, 'Other foodstuffs': 25, 'Milled grain': 15, 'Alcoholic beverages': 10, 'Meat/seafood': 5, 'Animal feed': 3, 'Cereal grains': 1, 'Live animals/fish': 1 }}
+                ],
+                otherUS: [
+                    { name: "Nebraska", coords: [-99.9018, 41.4925], tons: 1721, value: 297, mode: "rail",
+                      commodities: { 'Cereal grains': 55, 'Animal feed': 30, 'Meat/seafood': 10, 'Other foodstuffs': 3, 'Other ag products': 2 }},
+                    { name: "Idaho", coords: [-114.742, 44.0682], tons: 508, value: 483, mode: "truck",
+                      commodities: { 'Other ag products': 45, 'Other foodstuffs': 25, 'Animal feed': 15, 'Cereal grains': 10, 'Meat/seafood': 5 }},
+                    { name: "Iowa", coords: [-93.0977, 41.878], tons: 399, value: 548, mode: "rail",
+                      commodities: { 'Meat/seafood': 35, 'Cereal grains': 30, 'Animal feed': 20, 'Other foodstuffs': 10, 'Other ag products': 5 }},
+                    { name: "Missouri", coords: [-91.8318, 37.9643], tons: 264, value: 730, mode: "truck",
+                      commodities: { 'Other foodstuffs': 35, 'Meat/seafood': 25, 'Cereal grains': 20, 'Animal feed': 15, 'Alcoholic beverages': 5 }},
+                    { name: "Washington", coords: [-120.7401, 47.7511], tons: 365, value: 956, mode: "truck",
+                      commodities: { 'Other ag products': 45, 'Other foodstuffs': 30, 'Alcoholic beverages': 15, 'Cereal grains': 5, 'Meat/seafood': 5 }},
+                    { name: "North Dakota", coords: [-101.002, 47.5515], tons: 192, value: 70, mode: "rail",
+                      commodities: { 'Cereal grains': 70, 'Animal feed': 20, 'Other ag products': 10 }},
+                    { name: "Montana", coords: [-110.3626, 46.8797], tons: 191, value: 89, mode: "rail",
+                      commodities: { 'Cereal grains': 60, 'Animal feed': 25, 'Live animals/fish': 10, 'Other ag products': 5 }},
+                    { name: "Wisconsin", coords: [-89.6165, 43.7844], tons: 120, value: 404, mode: "truck",
+                      commodities: { 'Other foodstuffs': 50, 'Meat/seafood': 25, 'Alcoholic beverages': 15, 'Animal feed': 10 }},
+                    { name: "Oregon", coords: [-120.5542, 43.8041], tons: 108, value: 294, mode: "truck",
+                      commodities: { 'Other ag products': 40, 'Other foodstuffs': 30, 'Alcoholic beverages': 20, 'Meat/seafood': 10 }},
+                    { name: "Texas", coords: [-99.9018, 31.9686], tons: 98, value: 412, mode: "truck",
+                      commodities: { 'Meat/seafood': 40, 'Other foodstuffs': 30, 'Other ag products': 15, 'Cereal grains': 10, 'Alcoholic beverages': 5 }}
+                ],
+                imports: [
+                    { name: "Mexico", coords: [-102.5528, 23.6345], tons: 1151, value: 2083, mode: "import",
+                      commodities: { 'Other ag products': 50, 'Other foodstuffs': 25, 'Alcoholic beverages': 15, 'Meat/seafood': 5, 'Animal feed': 5 }},
+                    { name: "Canada", coords: [-106.3468, 56.1304], tons: 735, value: 844, mode: "import",
+                      commodities: { 'Other foodstuffs': 35, 'Meat/seafood': 25, 'Cereal grains': 20, 'Animal feed': 10, 'Alcoholic beverages': 10 }},
+                    { name: "South America", coords: [-58.3816, -34.6037], tons: 454, value: 971, mode: "import",
+                      commodities: { 'Other ag products': 45, 'Meat/seafood': 25, 'Other foodstuffs': 15, 'Alcoholic beverages': 10, 'Animal feed': 5 }},
+                    { name: "SE Asia", coords: [110, 5], tons: 387, value: 1443, mode: "import", usePacificRoute: true, actualCoords: [103.8198, 1.3521],
+                      commodities: { 'Other foodstuffs': 40, 'Other ag products': 30, 'Meat/seafood': 20, 'Alcoholic beverages': 10 }},
+                    { name: "East Asia (China)", coords: [125, 32], tons: 206, value: 791, mode: "import", usePacificRoute: true, actualCoords: [121.4737, 31.2304],
+                      commodities: { 'Other foodstuffs': 45, 'Other ag products': 25, 'Meat/seafood': 15, 'Milled grain': 10, 'Alcoholic beverages': 5 }},
+                    { name: "Europe", coords: [-3.7038, 40.4168], tons: 175, value: 987, mode: "import",
+                      commodities: { 'Alcoholic beverages': 45, 'Other foodstuffs': 30, 'Meat/seafood': 15, 'Other ag products': 10 }}
+                ]
+            };
+            
+            const colors = {
+                truck: { line: [255, 107, 53, 0.35], arrow: [255, 107, 53, 0.9] },
+                rail: { line: [0, 212, 255, 0.35], arrow: [0, 212, 255, 0.9] },
+                import: { line: [251, 191, 36, 0.35], arrow: [251, 191, 36, 0.9] }
+            };
+            
+            const map = new Map({ basemap: "dark-gray-vector" });
+            
+            const view = new MapView({
+                container: "viewDiv",
+                map: map,
+                center: [-140, 35],
+                zoom: 3,
+                constraints: { minZoom: 2, maxZoom: 10 },
+                ui: { components: ["zoom", "compass"] },
+                popup: { autoOpenEnabled: false }
+            });
+            
+            const flowLayers = {
+                california: new GraphicsLayer(),
+                otherUS: new GraphicsLayer(),
+                imports: new GraphicsLayer(),
+                arrows: new GraphicsLayer(),
+                destinations: new GraphicsLayer()
+            };
+            
+            map.addMany([flowLayers.imports, flowLayers.otherUS, flowLayers.california, flowLayers.arrows, flowLayers.destinations]);
+            
+            let allFlowPaths = [];
+            let animationFrame = null;
+            
+            function createCurvedLine(start, end, curveHeight = 0.15) {
+                const points = [];
+                const steps = 60;
+                const midX = (start[0] + end[0]) / 2;
+                const midY = (start[1] + end[1]) / 2;
+                const dx = end[0] - start[0];
+                const dy = end[1] - start[1];
+                const offsetX = -dy * curveHeight;
+                const offsetY = dx * curveHeight;
+                const controlX = midX + offsetX;
+                const controlY = midY + offsetY;
+                
+                for (let i = 0; i <= steps; i++) {
+                    const t = i / steps;
+                    const x = (1-t)*(1-t)*start[0] + 2*(1-t)*t*controlX + t*t*end[0];
+                    const y = (1-t)*(1-t)*start[1] + 2*(1-t)*t*controlY + t*t*end[1];
+                    points.push([x, y]);
+                }
+                return points;
+            }
+            
+            // Create Pacific Ocean crossing path - returns TWO segments to avoid dateline issue
+            function createPacificPath(originData) {
+                const actualOrigin = originData.actualCoords || originData.coords;
+                const dest = bayAreaCoords;
+                const steps = 40;
+                
+                // Calculate mid-point latitude (arc northward over Pacific)
+                const midLat = Math.max(actualOrigin[1], dest[1]) + 15;
+                
+                // SEGMENT 1: Asia to dateline (180°)
+                const segment1 = [];
+                for (let i = 0; i <= steps; i++) {
+                    const t = i / steps;
+                    const lon = actualOrigin[0] + (179.9 - actualOrigin[0]) * t;
+                    // Curve up toward midLat then back down
+                    const latProgress = Math.sin(t * Math.PI * 0.5);
+                    const lat = actualOrigin[1] + (midLat - actualOrigin[1]) * latProgress;
+                    segment1.push([lon, lat]);
+                }
+                
+                // SEGMENT 2: From dateline (-180°) to Bay Area
+                const segment2 = [];
+                const startLat2 = segment1[segment1.length - 1][1]; // Continue from same latitude
+                for (let i = 0; i <= steps; i++) {
+                    const t = i / steps;
+                    const lon = -179.9 + (dest[0] + 179.9) * t;
+                    // Curve down from midLat to destination
+                    const latProgress = Math.sin((0.5 + t * 0.5) * Math.PI);
+                    const lat = startLat2 + (dest[1] - startLat2) * t + (midLat - startLat2) * 0.3 * (1 - t) * Math.sin(t * Math.PI);
+                    segment2.push([lon, lat]);
+                }
+                
+                return { segment1, segment2, combined: [...segment1, ...segment2] };
+            }
+            
+            function createFlowGraphic(origin, destination, data) {
+                const width = Math.max(2, Math.log10(data.tons) * 2);
+                const colorSet = colors[data.mode] || colors.truck;
+                const symbol = new SimpleLineSymbol({
+                    color: colorSet.line,
+                    width: width,
+                    cap: "round",
+                    join: "round"
+                });
+                
+                if (data.usePacificRoute) {
+                    // Create TWO separate polylines to avoid dateline rendering issue
+                    const pacificPaths = createPacificPath(data);
+                    
+                    const polyline1 = new Polyline({ paths: [pacificPaths.segment1], spatialReference: { wkid: 4326 } });
+                    const polyline2 = new Polyline({ paths: [pacificPaths.segment2], spatialReference: { wkid: 4326 } });
+                    
+                    // Store combined path for animation
+                    allFlowPaths.push({ path: pacificPaths.combined, data, color: colorSet.arrow, width });
+                    
+                    // Return array of two graphics
+                    return [
+                        new Graphic({ geometry: polyline1, symbol: symbol, attributes: { ...data, isFlow: true } }),
+                        new Graphic({ geometry: polyline2, symbol: symbol, attributes: { ...data, isFlow: true } })
+                    ];
+                } else {
+                    const path = createCurvedLine(origin, destination);
+                    const polyline = new Polyline({ paths: [path], spatialReference: { wkid: 4326 } });
+                    
+                    allFlowPaths.push({ path, data, color: colorSet.arrow, width });
+                    
+                    return [new Graphic({
+                        geometry: polyline,
+                        symbol: symbol,
+                        attributes: { ...data, isFlow: true }
+                    })];
+                }
+            }
+            
+            function createOriginGraphic(coords, data) {
+                const displayCoords = data.actualCoords || coords;
+                const point = new Point({ longitude: displayCoords[0], latitude: displayCoords[1] });
+                const size = Math.max(8, Math.log10(data.tons) * 5);
+                const colorSet = colors[data.mode] || colors.truck;
+                
+                return new Graphic({
+                    geometry: point,
+                    symbol: new SimpleMarkerSymbol({
+                        style: "circle",
+                        color: [...colorSet.arrow.slice(0,3), 0.7],
+                        size: size,
+                        outline: { color: [255, 255, 255, 0.6], width: 1.5 }
+                    }),
+                    attributes: { ...data, isOrigin: true }
+                });
+            }
+            
+            function createDestinationMarker() {
+                return new Graphic({
+                    geometry: new Point({ longitude: bayAreaCoords[0], latitude: bayAreaCoords[1] }),
+                    symbol: new SimpleMarkerSymbol({
+                        style: "diamond",
+                        color: [255, 255, 255, 1],
+                        size: 18,
+                        outline: { color: [255, 107, 53, 1], width: 3 }
+                    }),
+                    attributes: { name: "San Francisco Bay Area", isDestination: true }
+                });
+            }
+            
+            let arrowPositions = [];
+            
+            function initArrowPositions() {
+                arrowPositions = allFlowPaths.map((flow, index) => {
+                    const numArrows = Math.max(1, Math.floor(flow.data.tons / 4000));
+                    return Array.from({ length: numArrows }, (_, i) => ({
+                        position: (index * 0.1 + i * (1 / numArrows)) % 1,
+                        speed: 0.0012 + Math.random() * 0.0008 // Slower speed
+                    }));
+                });
+            }
+            
+            // Calculate angle between two points
+            function calculateAngle(p1, p2) {
+                const dx = p2[0] - p1[0];
+                const dy = p2[1] - p1[1];
+                return Math.atan2(dy, dx) * (180 / Math.PI);
+            }
+            
+            function animateArrows() {
+                flowLayers.arrows.removeAll();
+                
+                allFlowPaths.forEach((flow, flowIndex) => {
+                    if (!arrowPositions[flowIndex]) return;
+                    
+                    arrowPositions[flowIndex].forEach(arrow => {
+                        arrow.position += arrow.speed;
+                        if (arrow.position > 1) arrow.position = 0;
+                        
+                        const pathIndex = Math.floor(arrow.position * (flow.path.length - 1));
+                        const coords = flow.path[pathIndex];
+                        const nextIndex = Math.min(pathIndex + 1, flow.path.length - 1);
+                        const nextCoords = flow.path[nextIndex];
+                        
+                        if (coords && nextCoords) {
+                            // Calculate rotation angle for arrow direction
+                            let angle = calculateAngle(coords, nextCoords);
+                            // Adjust angle so triangle points in direction of travel
+                            angle = 90 - angle; // Convert to map rotation (0 = north)
+                            
+                            flowLayers.arrows.add(new Graphic({
+                                geometry: new Point({ longitude: coords[0], latitude: coords[1] }),
+                                symbol: new SimpleMarkerSymbol({
+                                    style: "triangle",
+                                    color: flow.color,
+                                    size: flow.width * 2.5,
+                                    angle: angle,
+                                    outline: { color: [255, 255, 255, 0.9], width: 0.5 }
+                                })
+                            }));
+                        }
+                    });
+                });
+                
+                animationFrame = requestAnimationFrame(animateArrows);
+            }
+            
+            function addFlows(layer, data) {
+                data.forEach(item => {
+                    const flowGraphics = createFlowGraphic(item.coords, bayAreaCoords, item);
+                    flowGraphics.forEach(g => layer.add(g));
+                    layer.add(createOriginGraphic(item.coords, item));
+                });
+            }
+            
+            // Calculate aggregated commodity statistics for a region
+            function calculateRegionCommodities(flows) {
+                const commodityTotals = {};
+                
+                flows.forEach(flow => {
+                    if (flow.commodities) {
+                        Object.entries(flow.commodities).forEach(([commodity, pct]) => {
+                            if (!commodityTotals[commodity]) {
+                                commodityTotals[commodity] = { tons: 0, value: 0 };
+                            }
+                            // Calculate actual tons and value based on percentage
+                            commodityTotals[commodity].tons += (flow.tons * pct / 100);
+                            commodityTotals[commodity].value += (flow.value * pct / 100);
+                        });
+                    }
+                });
+                
+                // Sort by tons descending and return top 3
+                return Object.entries(commodityTotals)
+                    .map(([name, data]) => ({ name, ...data }))
+                    .sort((a, b) => b.tons - a.tons)
+                    .slice(0, 3);
+            }
+            
+            // Format for display
+            function formatRegionStat(tons, value) {
+                const tonsStr = tons >= 1000 ? (tons / 1000).toFixed(1) + 'M' : tons.toFixed(0) + 'K';
+                const valueStr = value >= 1000 ? '$' + (value / 1000).toFixed(1) + 'B' : '$' + value.toFixed(0) + 'M';
+                return `${tonsStr} tons · ${valueStr}`;
+            }
+            
+            // Update the info panel with calculated statistics
+            function updateRegionStats() {
+                const caStats = calculateRegionCommodities(flowData.california);
+                const usStats = calculateRegionCommodities(flowData.otherUS);
+                const intStats = calculateRegionCommodities(flowData.imports);
+                
+                const statsHtml = `
+                    <div class="region-block">
+                        <div class="region-header california">California (26.1M tons)</div>
+                        ${caStats.map(s => `<div class="commodity-stat"><span class="comm-name">${s.name}</span><span class="comm-val">${formatRegionStat(s.tons, s.value)}</span></div>`).join('')}
+                    </div>
+                    <div class="region-block">
+                        <div class="region-header domestic">Other US States (6.7M tons)</div>
+                        ${usStats.map(s => `<div class="commodity-stat"><span class="comm-name">${s.name}</span><span class="comm-val">${formatRegionStat(s.tons, s.value)}</span></div>`).join('')}
+                    </div>
+                    <div class="region-block">
+                        <div class="region-header imports">International (3.2M tons)</div>
+                        ${intStats.map(s => `<div class="commodity-stat"><span class="comm-name">${s.name}</span><span class="comm-val">${formatRegionStat(s.tons, s.value)}</span></div>`).join('')}
+                    </div>
+                `;
+                
+                document.getElementById('regionStats').innerHTML = statsHtml;
+            }
+            
+            function initializeFlows() {
+                allFlowPaths = [];
+                addFlows(flowLayers.california, flowData.california);
+                addFlows(flowLayers.otherUS, flowData.otherUS);
+                addFlows(flowLayers.imports, flowData.imports);
+                flowLayers.destinations.add(createDestinationMarker());
+                initArrowPositions();
+                animateArrows();
+                updateRegionStats(); // Update the info panel with calculated statistics
+                document.getElementById('loading').style.display = 'none';
+            }
+            
+            const tooltip = document.getElementById('flowTooltip');
+            
+            function showTooltip(data, screenPoint) {
+                document.getElementById('tooltipTitle').textContent = data.name;
+                document.getElementById('tooltipTons').textContent = formatTonnage(data.tons);
+                document.getElementById('tooltipValue').textContent = formatValue(data.value);
+                document.getElementById('tooltipMode').textContent = formatMode(data.mode);
+                
+                const barsContainer = document.getElementById('commodityBars');
+                barsContainer.innerHTML = '';
+                
+                if (data.commodities && showCommodities) {
+                    Object.entries(data.commodities)
+                        .sort((a, b) => b[1] - a[1])
+                        .forEach(([name, pct]) => {
+                            const color = commodityColors[name] || '#888';
+                            barsContainer.innerHTML += `
+                                <div class="commodity-bar">
+                                    <span class="commodity-name">${name}</span>
+                                    <div class="commodity-bar-track">
+                                        <div class="commodity-bar-fill" style="width: ${pct}%; background: ${color};"></div>
+                                    </div>
+                                    <span class="commodity-pct">${pct}%</span>
+                                </div>
+                            `;
+                        });
+                    document.getElementById('tooltipCommodities').classList.remove('hidden');
+                } else {
+                    document.getElementById('tooltipCommodities').classList.add('hidden');
+                }
+                
+                let left = screenPoint.x + 15;
+                let top = screenPoint.y + 15;
+                if (left + 300 > window.innerWidth) left = screenPoint.x - 300 - 15;
+                if (top + 350 > window.innerHeight) top = screenPoint.y - 350 - 15;
+                
+                tooltip.style.left = left + 'px';
+                tooltip.style.top = top + 'px';
+                tooltip.classList.add('visible');
+            }
+            
+            function hideTooltip() { tooltip.classList.remove('visible'); }
+            
+            window.setView = function(viewType) {
+                document.querySelectorAll('.toggle-btn').forEach(btn => btn.classList.remove('active'));
+                document.querySelector(`[data-view="${viewType}"]`).classList.add('active');
+                
+                if (animationFrame) cancelAnimationFrame(animationFrame);
+                allFlowPaths = [];
+                flowLayers.arrows.removeAll();
+                
+                const configs = {
+                    all: { layers: ['california', 'otherUS', 'imports'], center: [-140, 35], zoom: 3 },
+                    california: { layers: ['california'], center: [-120, 37], zoom: 6 },
+                    domestic: { layers: ['otherUS'], center: [-100, 42], zoom: 4 },
+                    imports: { layers: ['imports'], center: [-150, 20], zoom: 2 }
+                };
+                
+                const config = configs[viewType];
+                flowLayers.california.visible = config.layers.includes('california');
+                flowLayers.otherUS.visible = config.layers.includes('otherUS');
+                flowLayers.imports.visible = config.layers.includes('imports');
+                
+                config.layers.forEach(cat => {
+                    const data = flowData[cat];
+                    data.forEach(item => {
+                        let path;
+                        if (item.usePacificRoute) {
+                            const pacificPaths = createPacificPath(item);
+                            path = pacificPaths.combined;
+                        } else {
+                            path = createCurvedLine(item.coords, bayAreaCoords);
+                        }
+                        const width = Math.max(2, Math.log10(item.tons) * 2);
+                        const colorSet = colors[item.mode] || colors.truck;
+                        allFlowPaths.push({ path, data: item, color: colorSet.arrow, width });
+                    });
+                });
+                
+                initArrowPositions();
+                animateArrows();
+                view.goTo({ center: config.center, zoom: config.zoom }, { duration: 1000 });
+            };
+            
+            view.when(function() {
+                initializeFlows();
+                
+                view.on("pointer-move", function(event) {
+                    view.hitTest(event).then(function(response) {
+                        const result = response.results.find(r => 
+                            r.graphic?.attributes?.isFlow || r.graphic?.attributes?.isOrigin
+                        );
+                        
+                        if (result) {
+                            showTooltip(result.graphic.attributes, event);
+                            document.body.style.cursor = 'pointer';
+                        } else {
+                            hideTooltip();
+                            document.body.style.cursor = 'default';
+                        }
+                    });
+                });
+                
+                view.on("pointer-leave", hideTooltip);
+            });
+        });
+    </script>
+</body>
+</html>
