@@ -1,0 +1,1107 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>California Agricultural Outflows | Network Visualization</title>
+    
+    <!-- ArcGIS JS SDK -->
+    <link rel="stylesheet" href="https://js.arcgis.com/4.28/esri/themes/dark/main.css">
+    <script src="https://js.arcgis.com/4.28/"></script>
+    
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;700&family=Space+Grotesk:wght@400;600;700&display=swap" rel="stylesheet">
+    
+    <style>
+        :root {
+            --bg-dark: #0a0a0f;
+            --bg-panel: #12121a;
+            --accent-orange: #ff6b35;
+            --accent-blue: #00d4ff;
+            --accent-green: #00ff88;
+            --accent-purple: #a855f7;
+            --accent-yellow: #fbbf24;
+            --accent-red: #ef4444;
+            --text-primary: #f0f0f5;
+            --text-secondary: #8888aa;
+            --border-color: #2a2a3a;
+        }
+        
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        
+        body {
+            font-family: 'Space Grotesk', sans-serif;
+            background: var(--bg-dark);
+            color: var(--text-primary);
+            overflow: hidden;
+        }
+        
+        #viewDiv {
+            position: absolute;
+            top: 0; left: 0; right: 0; bottom: 0;
+            background: var(--bg-dark);
+        }
+        
+        .header {
+            position: absolute;
+            top: 0; left: 0; right: 0;
+            z-index: 100;
+            background: linear-gradient(180deg, rgba(10,10,15,0.95) 0%, rgba(10,10,15,0) 100%);
+            padding: 24px 32px;
+            pointer-events: none;
+        }
+        
+        .header-content { pointer-events: auto; }
+        
+        .header h1 {
+            font-size: 28px;
+            font-weight: 700;
+            letter-spacing: -0.5px;
+            margin-bottom: 4px;
+        }
+        
+        .header h1 span { color: var(--accent-green); }
+        
+        .header p {
+            font-size: 14px;
+            color: var(--text-secondary);
+            font-family: 'JetBrains Mono', monospace;
+        }
+        
+        .side-panel {
+            position: absolute;
+            top: 100px; left: 24px;
+            width: 340px;
+            background: var(--bg-panel);
+            border: 1px solid var(--border-color);
+            border-radius: 12px;
+            z-index: 100;
+            overflow: hidden;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.5);
+            max-height: calc(100vh - 140px);
+            overflow-y: auto;
+        }
+        
+        .panel-section {
+            padding: 20px;
+            border-bottom: 1px solid var(--border-color);
+        }
+        
+        .panel-section:last-child { border-bottom: none; }
+        
+        .panel-title {
+            font-size: 11px;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 1.5px;
+            color: var(--text-secondary);
+            margin-bottom: 16px;
+        }
+        
+        .big-stat {
+            text-align: center;
+            padding: 24px 20px;
+            background: linear-gradient(135deg, rgba(0,255,136,0.1) 0%, rgba(0,255,136,0.02) 100%);
+            border-bottom: 1px solid var(--border-color);
+            animation: glow-pulse-green 3s ease-in-out infinite;
+        }
+        
+        @keyframes glow-pulse-green {
+            0%, 100% { box-shadow: 0 0 20px rgba(0,255,136,0.3); }
+            50% { box-shadow: 0 0 40px rgba(0,255,136,0.6), 0 0 60px rgba(0,255,136,0.3); }
+        }
+        
+        .big-stat-number {
+            font-size: 72px;
+            font-weight: 700;
+            color: var(--accent-green);
+            line-height: 1;
+            text-shadow: 0 0 60px rgba(0,255,136,0.4);
+        }
+        
+        .big-stat-label {
+            font-size: 14px;
+            color: var(--text-secondary);
+            margin-top: 8px;
+        }
+        
+        .big-stat-sublabel {
+            font-size: 12px;
+            font-family: 'JetBrains Mono', monospace;
+            color: var(--accent-green);
+            margin-top: 4px;
+            opacity: 0.8;
+        }
+        
+        .toggle-group {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+        
+        .toggle-btn {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 12px 16px;
+            background: rgba(255,255,255,0.02);
+            border: 1px solid var(--border-color);
+            border-radius: 8px;
+            cursor: pointer;
+            transition: all 0.2s ease;
+        }
+        
+        .toggle-btn:hover {
+            background: rgba(255,255,255,0.05);
+            border-color: var(--text-secondary);
+        }
+        
+        .toggle-btn.active {
+            border-color: var(--accent-blue);
+            background: rgba(0,212,255,0.1);
+        }
+        
+        .toggle-btn-left {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+        
+        .toggle-indicator {
+            width: 12px; height: 12px;
+            border-radius: 50%;
+            border: 2px solid var(--border-color);
+            transition: all 0.2s ease;
+        }
+        
+        .toggle-btn.active .toggle-indicator {
+            background: var(--accent-blue);
+            border-color: var(--accent-blue);
+            box-shadow: 0 0 12px var(--accent-blue);
+        }
+        
+        .toggle-label { font-size: 13px; font-weight: 500; }
+        
+        .toggle-value {
+            font-size: 12px;
+            font-family: 'JetBrains Mono', monospace;
+            color: var(--text-secondary);
+        }
+        
+        .checkbox-toggle {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            padding: 12px 16px;
+            background: rgba(255,255,255,0.02);
+            border: 1px solid var(--border-color);
+            border-radius: 8px;
+            cursor: pointer;
+            transition: all 0.2s ease;
+        }
+        
+        .checkbox-toggle:hover { background: rgba(255,255,255,0.05); }
+        
+        .checkbox-toggle.active {
+            border-color: var(--accent-green);
+            background: rgba(0,255,136,0.1);
+        }
+        
+        .checkbox-box {
+            width: 18px; height: 18px;
+            border: 2px solid var(--border-color);
+            border-radius: 4px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: all 0.2s ease;
+        }
+        
+        .checkbox-toggle.active .checkbox-box {
+            background: var(--accent-green);
+            border-color: var(--accent-green);
+        }
+        
+        .checkbox-box::after {
+            content: "✓";
+            color: var(--bg-dark);
+            font-size: 12px;
+            font-weight: bold;
+            opacity: 0;
+            transition: opacity 0.2s ease;
+        }
+        
+        .checkbox-toggle.active .checkbox-box::after { opacity: 1; }
+        
+        .checkbox-label { font-size: 13px; font-weight: 500; }
+        
+        .stats-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 12px;
+        }
+        
+        .stat-card {
+            padding: 16px;
+            background: rgba(255,255,255,0.02);
+            border: 1px solid var(--border-color);
+            border-radius: 8px;
+        }
+        
+        .stat-card-value {
+            font-size: 24px;
+            font-weight: 700;
+            font-family: 'JetBrains Mono', monospace;
+        }
+        
+        .stat-card-label {
+            font-size: 11px;
+            color: var(--text-secondary);
+            margin-top: 4px;
+        }
+        
+        .stat-card.orange .stat-card-value { color: var(--accent-orange); }
+        .stat-card.blue .stat-card-value { color: var(--accent-blue); }
+        .stat-card.green .stat-card-value { color: var(--accent-green); }
+        .stat-card.purple .stat-card-value { color: var(--accent-purple); }
+        
+        .legend-items { display: flex; flex-direction: column; gap: 10px; }
+        
+        .legend-item { display: flex; align-items: center; gap: 12px; }
+        
+        .legend-line { width: 32px; height: 4px; border-radius: 2px; }
+        
+        .legend-line.truck { background: var(--accent-orange); box-shadow: 0 0 8px var(--accent-orange); }
+        .legend-line.rail { background: var(--accent-blue); box-shadow: 0 0 8px var(--accent-blue); }
+        .legend-line.exports { background: var(--accent-green); box-shadow: 0 0 8px var(--accent-green); }
+        
+        .legend-text { font-size: 12px; color: var(--text-secondary); }
+        
+        .flow-tooltip {
+            position: fixed;
+            background: var(--bg-panel);
+            border: 1px solid var(--accent-green);
+            border-radius: 8px;
+            padding: 16px;
+            z-index: 1000;
+            pointer-events: none;
+            opacity: 0;
+            transition: opacity 0.15s ease;
+            min-width: 280px;
+            max-width: 340px;
+            box-shadow: 0 10px 40px rgba(0,0,0,0.6);
+        }
+        
+        .flow-tooltip.visible { opacity: 1; }
+        
+        .flow-tooltip-title {
+            font-size: 14px;
+            font-weight: 600;
+            color: var(--accent-green);
+            margin-bottom: 12px;
+            padding-bottom: 8px;
+            border-bottom: 1px solid var(--border-color);
+        }
+        
+        .flow-tooltip-row {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 6px;
+            font-size: 12px;
+        }
+        
+        .flow-tooltip-label { color: var(--text-secondary); }
+        
+        .flow-tooltip-value {
+            font-family: 'JetBrains Mono', monospace;
+            color: var(--text-primary);
+            font-weight: 600;
+        }
+        
+        .flow-tooltip-value.highlight { color: var(--accent-green); }
+        
+        .tooltip-commodities {
+            margin-top: 12px;
+            padding-top: 12px;
+            border-top: 1px solid var(--border-color);
+        }
+        
+        .tooltip-commodities.hidden { display: none; }
+        
+        .tooltip-commodities-title {
+            font-size: 11px;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            color: var(--text-secondary);
+            margin-bottom: 10px;
+        }
+        
+        .commodity-bar {
+            display: flex;
+            align-items: center;
+            margin-bottom: 6px;
+            font-size: 11px;
+        }
+        
+        .commodity-name {
+            width: 110px;
+            color: var(--text-secondary);
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+        
+        .commodity-bar-track {
+            flex: 1;
+            height: 6px;
+            background: rgba(255,255,255,0.1);
+            border-radius: 3px;
+            margin: 0 8px;
+            overflow: hidden;
+        }
+        
+        .commodity-bar-fill {
+            height: 100%;
+            border-radius: 3px;
+        }
+        
+        .commodity-pct {
+            width: 36px;
+            text-align: right;
+            font-family: 'JetBrains Mono', monospace;
+            color: var(--text-primary);
+        }
+        
+        .info-panel {
+            position: absolute;
+            bottom: 24px; right: 24px;
+            width: 320px;
+            background: var(--bg-panel);
+            border: 1px solid var(--border-color);
+            border-radius: 12px;
+            z-index: 100;
+            padding: 20px;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.5);
+            max-height: calc(100vh - 200px);
+            overflow-y: auto;
+        }
+        
+        .info-panel h3 { font-size: 14px; font-weight: 600; margin-bottom: 16px; }
+        
+        .region-block {
+            margin-bottom: 16px;
+            padding-bottom: 12px;
+            border-bottom: 1px solid var(--border-color);
+        }
+        
+        .region-block:last-child {
+            margin-bottom: 0;
+            padding-bottom: 0;
+            border-bottom: none;
+        }
+        
+        .region-header {
+            font-size: 12px;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            margin-bottom: 10px;
+            padding: 6px 10px;
+            border-radius: 4px;
+        }
+        
+        .region-header.domestic {
+            background: rgba(255, 107, 53, 0.2);
+            color: var(--accent-orange);
+        }
+        
+        .region-header.exports {
+            background: rgba(0, 255, 136, 0.2);
+            color: var(--accent-green);
+        }
+        
+        .commodity-stat {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 6px 0;
+            font-size: 11px;
+        }
+        
+        .comm-name { color: var(--text-secondary); }
+        
+        .comm-val {
+            font-family: 'JetBrains Mono', monospace;
+            color: var(--text-primary);
+            font-size: 10px;
+        }
+        
+        .source-bar {
+            position: absolute;
+            bottom: 8px; left: 50%;
+            transform: translateX(-50%);
+            z-index: 50;
+            font-size: 10px;
+            font-family: 'JetBrains Mono', monospace;
+            color: var(--text-secondary);
+            opacity: 0.6;
+            white-space: nowrap;
+        }
+        
+        .loading {
+            position: absolute;
+            top: 50%; left: 50%;
+            transform: translate(-50%, -50%);
+            z-index: 200;
+            text-align: center;
+        }
+        
+        .loading-spinner {
+            width: 48px; height: 48px;
+            border: 3px solid var(--border-color);
+            border-top-color: var(--accent-green);
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+            margin: 0 auto 16px;
+        }
+        
+        @keyframes spin { to { transform: rotate(360deg); } }
+        
+        .callout-banner {
+            position: absolute;
+            top: 80px; right: 24px;
+            background: linear-gradient(135deg, rgba(0,255,136,0.2) 0%, rgba(0,255,136,0.05) 100%);
+            border: 1px solid var(--accent-green);
+            border-radius: 8px;
+            padding: 16px 24px;
+            z-index: 100;
+            max-width: 320px;
+        }
+        
+        .callout-banner h4 {
+            font-size: 14px;
+            font-weight: 600;
+            color: var(--accent-green);
+            margin-bottom: 6px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        
+        .callout-banner h4::before {
+            content: "●";
+            animation: blink 1.5s infinite;
+        }
+        
+        @keyframes blink {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.3; }
+        }
+        
+        .callout-banner p {
+            font-size: 12px;
+            color: var(--text-secondary);
+            line-height: 1.5;
+        }
+        
+        @media (max-width: 768px) {
+            .side-panel {
+                width: calc(100% - 48px);
+                top: auto; bottom: 24px;
+                max-height: 50vh;
+            }
+            .info-panel, .callout-banner, .source-bar { display: none; }
+        }
+    </style>
+</head>
+<body>
+    <div id="viewDiv"></div>
+    
+    <div class="loading" id="loading">
+        <div class="loading-spinner"></div>
+        <div>Loading flow data...</div>
+    </div>
+    
+    <div class="flow-tooltip" id="flowTooltip">
+        <div class="flow-tooltip-title" id="tooltipTitle">Destination Name</div>
+        <div class="flow-tooltip-row">
+            <span class="flow-tooltip-label">Tonnage</span>
+            <span class="flow-tooltip-value highlight" id="tooltipTons">0</span>
+        </div>
+        <div class="flow-tooltip-row">
+            <span class="flow-tooltip-label">Value</span>
+            <span class="flow-tooltip-value" id="tooltipValue">$0</span>
+        </div>
+        <div class="flow-tooltip-row">
+            <span class="flow-tooltip-label">Primary Mode</span>
+            <span class="flow-tooltip-value" id="tooltipMode">Truck</span>
+        </div>
+        <div class="tooltip-commodities" id="tooltipCommodities">
+            <div class="tooltip-commodities-title">Commodity Breakdown (8 Categories)</div>
+            <div id="commodityBars"></div>
+        </div>
+    </div>
+    
+    <div class="header">
+        <div class="header-content">
+            <h1>California <span>Agricultural Outflows</span></h1>
+            <p>FAF5 Commodity Flow Data // 2024 Estimates // ~40M tons exported from California</p>
+        </div>
+    </div>
+    
+    <div class="callout-banner">
+        <h4>Key Insight</h4>
+        <p><strong>87% of domestic outflows</strong> travel by truck to neighboring states. <strong>Top destinations:</strong> Nevada, Arizona, and Washington. International exports total <strong>5.4M tons</strong>, primarily to Canada.</p>
+    </div>
+    
+    <div class="side-panel">
+        <div class="big-stat">
+            <div class="big-stat-number">40M</div>
+            <div class="big-stat-label">Tons Exported from California</div>
+            <div class="big-stat-sublabel">$79.3B total value annually</div>
+        </div>
+        
+        <div class="panel-section">
+            <div class="panel-title">View Mode</div>
+            <div class="toggle-group">
+                <div class="toggle-btn active" data-view="all" onclick="setView('all')">
+                    <div class="toggle-btn-left">
+                        <div class="toggle-indicator"></div>
+                        <span class="toggle-label">All Outflows</span>
+                    </div>
+                    <span class="toggle-value">40.1M tons</span>
+                </div>
+                <div class="toggle-btn" data-view="domestic" onclick="setView('domestic')">
+                    <div class="toggle-btn-left">
+                        <div class="toggle-indicator"></div>
+                        <span class="toggle-label">Domestic (Other US)</span>
+                    </div>
+                    <span class="toggle-value">34.7M tons</span>
+                </div>
+                <div class="toggle-btn" data-view="exports" onclick="setView('exports')">
+                    <div class="toggle-btn-left">
+                        <div class="toggle-indicator"></div>
+                        <span class="toggle-label">International Exports</span>
+                    </div>
+                    <span class="toggle-value">5.4M tons</span>
+                </div>
+            </div>
+        </div>
+        
+        <div class="panel-section">
+            <div class="panel-title">Display Options</div>
+            <div class="checkbox-toggle active" id="commodityToggle" onclick="toggleCommodityDisplay()">
+                <div class="checkbox-box"></div>
+                <span class="checkbox-label">Show Commodity Breakdown on Hover</span>
+            </div>
+        </div>
+        
+        <div class="panel-section">
+            <div class="panel-title">Summary Statistics</div>
+            <div class="stats-grid">
+                <div class="stat-card green">
+                    <div class="stat-card-value">$79.3B</div>
+                    <div class="stat-card-label">Total Value</div>
+                </div>
+                <div class="stat-card orange">
+                    <div class="stat-card-value">87%</div>
+                    <div class="stat-card-label">By Truck</div>
+                </div>
+                <div class="stat-card blue">
+                    <div class="stat-card-value">8</div>
+                    <div class="stat-card-label">Commodity Types</div>
+                </div>
+                <div class="stat-card purple">
+                    <div class="stat-card-value">50+</div>
+                    <div class="stat-card-label">Destinations</div>
+                </div>
+            </div>
+        </div>
+        
+        <div class="panel-section">
+            <div class="panel-title">Legend</div>
+            <div class="legend-items">
+                <div class="legend-item">
+                    <div class="legend-line truck"></div>
+                    <span class="legend-text">Truck (77%)</span>
+                </div>
+                <div class="legend-item">
+                    <div class="legend-line rail"></div>
+                    <span class="legend-text">Rail / Multiple Modes</span>
+                </div>
+                <div class="legend-item">
+                    <div class="legend-line exports"></div>
+                    <span class="legend-text">International Exports</span>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <div class="info-panel" id="infoPanel">
+        <h3>Top Commodities by Flow Type</h3>
+        <div id="regionStats">
+            <div class="region-block">
+                <div class="region-header domestic">Domestic (34.7M tons)</div>
+                <div class="commodity-stat"><span class="comm-name">Other Foodstuffs</span><span class="comm-val">19.1M tons · $38.2B</span></div>
+                <div class="commodity-stat"><span class="comm-name">Other Ag Products</span><span class="comm-val">7.0M tons · $12.1B</span></div>
+                <div class="commodity-stat"><span class="comm-name">Alcoholic Beverages</span><span class="comm-val">3.4M tons · $16.8B</span></div>
+            </div>
+            <div class="region-block">
+                <div class="region-header exports">International (5.4M tons)</div>
+                <div class="commodity-stat"><span class="comm-name">Other Ag Products</span><span class="comm-val">2.6M tons · $1.8B</span></div>
+                <div class="commodity-stat"><span class="comm-name">Other Foodstuffs</span><span class="comm-val">1.5M tons · $1.4B</span></div>
+                <div class="commodity-stat"><span class="comm-name">Cereal Grains</span><span class="comm-val">0.4M tons · $0.2B</span></div>
+            </div>
+        </div>
+    </div>
+    
+    <div class="source-bar">
+        Source: USDOT Bureau of Transportation Statistics, Freight Analysis Framework 5.7.1 (FAF5) // 2024 Estimates
+    </div>
+
+    <script>
+        let showCommodities = true;
+        
+        const commodityColors = {
+            'Live animals/fish': '#ff6b6b',
+            'Cereal grains': '#feca57',
+            'Other ag products': '#48dbfb',
+            'Animal feed': '#ff9ff3',
+            'Meat/seafood': '#ff6b35',
+            'Milled grain products': '#1dd1a1',
+            'Other foodstuffs': '#a29bfe',
+            'Alcoholic beverages': '#fd79a8'
+        };
+        
+        function formatTonnage(tons) {
+            const actualTons = tons * 1000;
+            if (actualTons >= 1e9) return (actualTons / 1e9).toFixed(1) + 'B tons';
+            if (actualTons >= 1e6) return (actualTons / 1e6).toFixed(1) + 'M tons';
+            if (actualTons >= 1e3) return (actualTons / 1e3).toFixed(0) + 'K tons';
+            return actualTons.toFixed(0) + ' tons';
+        }
+        
+        function formatValue(value) {
+            if (value >= 1000) return '$' + (value / 1000).toFixed(1) + 'B';
+            return '$' + value.toFixed(0) + 'M';
+        }
+        
+        function formatMode(mode) {
+            return { 'Truck': 'Truck', 'Rail': 'Rail', 'Multiple modes & mail': 'Multiple Modes', 'Air': 'Air', 'Water': 'Water', 'export': 'Ship/Multiple' }[mode] || mode;
+        }
+        
+        window.toggleCommodityDisplay = function() {
+            showCommodities = !showCommodities;
+            document.getElementById('commodityToggle').classList.toggle('active', showCommodities);
+            document.getElementById('tooltipCommodities').classList.toggle('hidden', !showCommodities);
+        };
+        
+        require([
+            "esri/Map", "esri/views/MapView", "esri/Graphic", "esri/layers/GraphicsLayer",
+            "esri/geometry/Point", "esri/geometry/Polyline",
+            "esri/symbols/SimpleLineSymbol", "esri/symbols/SimpleMarkerSymbol"
+        ], function(Map, MapView, Graphic, GraphicsLayer, Point, Polyline, SimpleLineSymbol, SimpleMarkerSymbol) {
+            
+            // California centroid (origin for all flows)
+            const californiaCoords = [-119.4179, 36.7783];
+            
+            // Destination coordinates mapping FAF zone codes
+            const domesticDestinations = [
+                { code: 321, name: "Las Vegas, NV", coords: [-115.1398, 36.1699], tons: 3188, value: 3013, mode: "Truck",
+                  commodities: { 'Other foodstuffs': 52, 'Other ag products': 30, 'Animal feed': 8, 'Alcoholic beverages': 5, 'Milled grain products': 2, 'Cereal grains': 2, 'Meat/seafood': 1 }},
+                { code: 41, name: "Phoenix, AZ", coords: [-112.0740, 33.4484], tons: 3181, value: 4575, mode: "Truck",
+                  commodities: { 'Other foodstuffs': 59, 'Other ag products': 16, 'Alcoholic beverages': 10, 'Milled grain products': 8, 'Animal feed': 4, 'Meat/seafood': 4 }},
+                { code: 531, name: "Seattle, WA", coords: [-122.3321, 47.6062], tons: 1831, value: 3789, mode: "Truck",
+                  commodities: { 'Other foodstuffs': 55, 'Other ag products': 17, 'Alcoholic beverages': 15, 'Meat/seafood': 6, 'Milled grain products': 5, 'Animal feed': 2 }},
+                { code: 171, name: "Chicago, IL", coords: [-87.6298, 41.8781], tons: 1828, value: 3664, mode: "Truck",
+                  commodities: { 'Other foodstuffs': 49, 'Alcoholic beverages': 31, 'Other ag products': 10, 'Milled grain products': 6, 'Meat/seafood': 2 }},
+                { code: 411, name: "Portland, OR", coords: [-122.6750, 45.5152], tons: 1199, value: 2063, mode: "Truck",
+                  commodities: { 'Other foodstuffs': 51, 'Other ag products': 22, 'Milled grain products': 13, 'Alcoholic beverages': 8, 'Meat/seafood': 4, 'Animal feed': 1, 'Cereal grains': 1 }},
+                { code: 484, name: "Dallas-Fort Worth, TX", coords: [-96.7970, 32.7767], tons: 1169, value: 2549, mode: "Truck",
+                  commodities: { 'Other foodstuffs': 53, 'Other ag products': 17, 'Milled grain products': 12, 'Alcoholic beverages': 10, 'Meat/seafood': 6, 'Cereal grains': 1 }},
+                { code: 491, name: "Salt Lake City, UT", coords: [-111.8910, 40.7608], tons: 1149, value: 1685, mode: "Truck",
+                  commodities: { 'Other foodstuffs': 57, 'Other ag products': 35, 'Milled grain products': 7, 'Alcoholic beverages': 1, 'Meat/seafood': 1 }},
+                { code: 329, name: "Rest of Nevada", coords: [-117.0554, 39.8000], tons: 1033, value: 1239, mode: "Truck",
+                  commodities: { 'Other foodstuffs': 34, 'Other ag products': 25, 'Cereal grains': 20, 'Animal feed': 9, 'Meat/seafood': 4, 'Milled grain products': 4, 'Alcoholic beverages': 3 }},
+                { code: 363, name: "New York, NY", coords: [-74.0060, 40.7128], tons: 870, value: 1771, mode: "Truck",
+                  commodities: { 'Other foodstuffs': 62, 'Other ag products': 24, 'Alcoholic beverages': 6, 'Milled grain products': 5, 'Cereal grains': 2, 'Meat/seafood': 1 }},
+                { code: 131, name: "Atlanta, GA", coords: [-84.3880, 33.7490], tons: 824, value: 2124, mode: "Truck",
+                  commodities: { 'Other foodstuffs': 53, 'Other ag products': 24, 'Alcoholic beverages': 8, 'Meat/seafood': 7, 'Milled grain products': 7 }},
+                { code: 341, name: "New Jersey", coords: [-74.4057, 40.0583], tons: 765, value: 1988, mode: "Truck",
+                  commodities: { 'Other foodstuffs': 29, 'Milled grain products': 21, 'Other ag products': 20, 'Animal feed': 12, 'Alcoholic beverages': 11, 'Meat/seafood': 7 }},
+                { code: 81, name: "Denver, CO", coords: [-104.9903, 39.7392], tons: 642, value: 1670, mode: "Truck",
+                  commodities: { 'Other foodstuffs': 44, 'Other ag products': 28, 'Milled grain products': 12, 'Alcoholic beverages': 11, 'Meat/seafood': 5 }},
+                { code: 189, name: "Rest of Indiana", coords: [-86.1349, 40.2672], tons: 624, value: 435, mode: "Rail",
+                  commodities: { 'Other foodstuffs': 97, 'Other ag products': 2, 'Animal feed': 1 }},
+                { code: 473, name: "Knoxville, TN", coords: [-83.9207, 35.9606], tons: 622, value: 375, mode: "Rail",
+                  commodities: { 'Other foodstuffs': 99, 'Other ag products': 1 }},
+                { code: 559, name: "Rest of Wisconsin", coords: [-89.5000, 44.5000], tons: 606, value: 1705, mode: "Truck",
+                  commodities: { 'Other foodstuffs': 81, 'Animal feed': 10, 'Other ag products': 6, 'Milled grain products': 1, 'Alcoholic beverages': 1 }},
+                { code: 486, name: "Houston, TX", coords: [-95.3698, 29.7604], tons: 506, value: 1436, mode: "Truck",
+                  commodities: { 'Other foodstuffs': 50, 'Other ag products': 20, 'Alcoholic beverages': 12, 'Milled grain products': 10, 'Meat/seafood': 5 }},
+                { code: 539, name: "Rest of Washington", coords: [-120.5000, 47.0000], tons: 518, value: 974, mode: "Truck",
+                  commodities: { 'Other foodstuffs': 45, 'Other ag products': 30, 'Alcoholic beverages': 10, 'Milled grain products': 8, 'Meat/seafood': 5 }},
+                { code: 151, name: "Honolulu, HI", coords: [-157.8583, 21.3069], tons: 449, value: 938, mode: "Multiple modes & mail",
+                  commodities: { 'Other foodstuffs': 55, 'Other ag products': 20, 'Meat/seafood': 10, 'Alcoholic beverages': 8, 'Milled grain products': 5 }},
+                { code: 350, name: "New Mexico", coords: [-105.8701, 34.5199], tons: 352, value: 733, mode: "Truck",
+                  commodities: { 'Other foodstuffs': 50, 'Other ag products': 25, 'Milled grain products': 10, 'Animal feed': 8, 'Alcoholic beverages': 5 }},
+                { code: 160, name: "Idaho", coords: [-114.7420, 44.0682], tons: 444, value: 672, mode: "Truck",
+                  commodities: { 'Other foodstuffs': 45, 'Other ag products': 30, 'Animal feed': 12, 'Milled grain products': 8, 'Alcoholic beverages': 3 }}
+            ];
+            
+            const exportDestinations = [
+                { name: "Canada", coords: [-106.3468, 56.1304], tons: 3373, value: 4088, mode: "export",
+                  commodities: { 'Other ag products': 46, 'Other foodstuffs': 25, 'Alcoholic beverages': 12, 'Cereal grains': 11, 'Milled grain products': 4, 'Meat/seafood': 1, 'Animal feed': 1 }},
+                { name: "Mexico", coords: [-102.5528, 23.6345], tons: 947, value: 1048, mode: "export",
+                  commodities: { 'Other ag products': 40, 'Other foodstuffs': 30, 'Cereal grains': 15, 'Milled grain products': 8, 'Animal feed': 5, 'Meat/seafood': 2 }},
+                { name: "Europe", coords: [-3.7038, 40.4168], tons: 651, value: 385, mode: "export",
+                  commodities: { 'Other ag products': 50, 'Other foodstuffs': 25, 'Cereal grains': 12, 'Animal feed': 8, 'Alcoholic beverages': 5 }},
+                { name: "SW & Central Asia", coords: [54.3773, 24.4539], tons: 127, value: 93, mode: "export",
+                  commodities: { 'Other ag products': 45, 'Other foodstuffs': 30, 'Animal feed': 15, 'Cereal grains': 10 }},
+                { name: "Eastern Asia", coords: [121.4737, 31.2304], tons: 123, value: 91, mode: "export", usePacificRoute: true,
+                  commodities: { 'Other foodstuffs': 40, 'Other ag products': 35, 'Cereal grains': 15, 'Milled grain products': 10 }},
+                { name: "Africa", coords: [20.9394, 6.6111], tons: 79, value: 50, mode: "export",
+                  commodities: { 'Other ag products': 50, 'Other foodstuffs': 30, 'Cereal grains': 15, 'Animal feed': 5 }},
+                { name: "SE Asia & Oceania", coords: [115.8605, -31.9505], tons: 53, value: 44, mode: "export", usePacificRoute: true,
+                  commodities: { 'Other foodstuffs': 45, 'Other ag products': 35, 'Meat/seafood': 10, 'Alcoholic beverages': 10 }},
+                { name: "Rest of Americas", coords: [-58.3816, -34.6037], tons: 50, value: 135, mode: "export",
+                  commodities: { 'Other ag products': 40, 'Other foodstuffs': 35, 'Alcoholic beverages': 15, 'Meat/seafood': 10 }}
+            ];
+            
+            const colors = {
+                Truck: { line: [255, 107, 53, 0.35], arrow: [255, 107, 53, 0.9] },
+                Rail: { line: [0, 212, 255, 0.35], arrow: [0, 212, 255, 0.9] },
+                'Multiple modes & mail': { line: [168, 85, 247, 0.35], arrow: [168, 85, 247, 0.9] },
+                export: { line: [0, 255, 136, 0.35], arrow: [0, 255, 136, 0.9] }
+            };
+            
+            const map = new Map({ basemap: "dark-gray-vector" });
+            
+            const view = new MapView({
+                container: "viewDiv",
+                map: map,
+                center: [-110, 38],
+                zoom: 4,
+                constraints: { minZoom: 2, maxZoom: 10 },
+                ui: { components: ["zoom", "compass"] },
+                popup: { autoOpenEnabled: false }
+            });
+            
+            const flowLayers = {
+                domestic: new GraphicsLayer(),
+                exports: new GraphicsLayer(),
+                arrows: new GraphicsLayer(),
+                origins: new GraphicsLayer()
+            };
+            
+            map.addMany([flowLayers.exports, flowLayers.domestic, flowLayers.arrows, flowLayers.origins]);
+            
+            let allFlowPaths = [];
+            let animationFrame = null;
+            
+            function createCurvedLine(start, end, curveHeight = 0.15) {
+                const points = [];
+                const steps = 60;
+                const midX = (start[0] + end[0]) / 2;
+                const midY = (start[1] + end[1]) / 2;
+                const dx = end[0] - start[0];
+                const dy = end[1] - start[1];
+                const offsetX = -dy * curveHeight;
+                const offsetY = dx * curveHeight;
+                const controlX = midX + offsetX;
+                const controlY = midY + offsetY;
+                
+                for (let i = 0; i <= steps; i++) {
+                    const t = i / steps;
+                    const x = (1-t)*(1-t)*start[0] + 2*(1-t)*t*controlX + t*t*end[0];
+                    const y = (1-t)*(1-t)*start[1] + 2*(1-t)*t*controlY + t*t*end[1];
+                    points.push([x, y]);
+                }
+                return points;
+            }
+            
+            // Create Pacific crossing path for Asia/Oceania exports
+            function createPacificPath(destCoords) {
+                const steps = 40;
+                const start = californiaCoords;
+                const midLat = Math.max(start[1], destCoords[1]) + 10;
+                
+                // Segment 1: California to dateline
+                const segment1 = [];
+                for (let i = 0; i <= steps; i++) {
+                    const t = i / steps;
+                    const lon = start[0] - (start[0] + 179.9) * t;
+                    const latProgress = Math.sin(t * Math.PI * 0.5);
+                    const lat = start[1] + (midLat - start[1]) * latProgress;
+                    segment1.push([lon, lat]);
+                }
+                
+                // Segment 2: From dateline to destination
+                const segment2 = [];
+                const startLat2 = segment1[segment1.length - 1][1];
+                for (let i = 0; i <= steps; i++) {
+                    const t = i / steps;
+                    const lon = 179.9 - (179.9 - destCoords[0]) * t;
+                    const lat = startLat2 + (destCoords[1] - startLat2) * t;
+                    segment2.push([lon, lat]);
+                }
+                
+                return { segment1, segment2, combined: [...segment1, ...segment2] };
+            }
+            
+            function createFlowGraphic(origin, destination, data, layerType) {
+                const width = Math.max(2, Math.log10(data.tons) * 2.5);
+                const colorSet = colors[data.mode] || colors.Truck;
+                const symbol = new SimpleLineSymbol({
+                    color: colorSet.line,
+                    width: width,
+                    cap: "round",
+                    join: "round"
+                });
+                
+                if (data.usePacificRoute) {
+                    const pacificPaths = createPacificPath(destination);
+                    
+                    const polyline1 = new Polyline({ paths: [pacificPaths.segment1], spatialReference: { wkid: 4326 } });
+                    const polyline2 = new Polyline({ paths: [pacificPaths.segment2], spatialReference: { wkid: 4326 } });
+                    
+                    allFlowPaths.push({ path: pacificPaths.combined, data, color: colorSet.arrow, width, layerType });
+                    
+                    return [
+                        new Graphic({ geometry: polyline1, symbol: symbol, attributes: { ...data, isFlow: true } }),
+                        new Graphic({ geometry: polyline2, symbol: symbol, attributes: { ...data, isFlow: true } })
+                    ];
+                } else {
+                    const path = createCurvedLine(origin, destination);
+                    const polyline = new Polyline({ paths: [path], spatialReference: { wkid: 4326 } });
+                    
+                    allFlowPaths.push({ path, data, color: colorSet.arrow, width, layerType });
+                    
+                    return [new Graphic({
+                        geometry: polyline,
+                        symbol: symbol,
+                        attributes: { ...data, isFlow: true }
+                    })];
+                }
+            }
+            
+            function createDestinationGraphic(coords, data) {
+                const point = new Point({ longitude: coords[0], latitude: coords[1] });
+                const size = Math.max(6, Math.log10(data.tons) * 4);
+                const colorSet = colors[data.mode] || colors.Truck;
+                
+                return new Graphic({
+                    geometry: point,
+                    symbol: new SimpleMarkerSymbol({
+                        style: "circle",
+                        color: [...colorSet.arrow.slice(0,3), 0.7],
+                        size: size,
+                        outline: { color: [255, 255, 255, 0.6], width: 1.5 }
+                    }),
+                    attributes: { ...data, isDestination: true }
+                });
+            }
+            
+            function createOriginMarker() {
+                return new Graphic({
+                    geometry: new Point({ longitude: californiaCoords[0], latitude: californiaCoords[1] }),
+                    symbol: new SimpleMarkerSymbol({
+                        style: "diamond",
+                        color: [0, 255, 136, 1],
+                        size: 20,
+                        outline: { color: [255, 255, 255, 1], width: 3 }
+                    }),
+                    attributes: { name: "California", isOrigin: true }
+                });
+            }
+            
+            let arrowPositions = [];
+            
+            function initArrowPositions() {
+                arrowPositions = allFlowPaths.map((flow, index) => {
+                    const numArrows = Math.max(1, Math.floor(flow.data.tons / 4000));
+                    return Array.from({ length: numArrows }, (_, i) => ({
+                        position: (index * 0.1 + i * (1 / numArrows)) % 1,
+                        speed: 0.0012 + Math.random() * 0.0008
+                    }));
+                });
+            }
+            
+            function calculateAngle(p1, p2) {
+                const dx = p2[0] - p1[0];
+                const dy = p2[1] - p1[1];
+                return Math.atan2(dy, dx) * (180 / Math.PI);
+            }
+            
+            function animateArrows() {
+                flowLayers.arrows.removeAll();
+                
+                allFlowPaths.forEach((flow, flowIndex) => {
+                    if (!arrowPositions[flowIndex]) return;
+                    
+                    arrowPositions[flowIndex].forEach(arrow => {
+                        arrow.position += arrow.speed;
+                        if (arrow.position > 1) arrow.position = 0;
+                        
+                        const pathIndex = Math.floor(arrow.position * (flow.path.length - 1));
+                        const coords = flow.path[pathIndex];
+                        const nextIndex = Math.min(pathIndex + 1, flow.path.length - 1);
+                        const nextCoords = flow.path[nextIndex];
+                        
+                        if (coords && nextCoords) {
+                            let angle = calculateAngle(coords, nextCoords);
+                            angle = 90 - angle;
+                            
+                            flowLayers.arrows.add(new Graphic({
+                                geometry: new Point({ longitude: coords[0], latitude: coords[1] }),
+                                symbol: new SimpleMarkerSymbol({
+                                    style: "triangle",
+                                    color: flow.color,
+                                    size: flow.width * 2.5,
+                                    angle: angle,
+                                    outline: { color: [255, 255, 255, 0.9], width: 0.5 }
+                                })
+                            }));
+                        }
+                    });
+                });
+                
+                animationFrame = requestAnimationFrame(animateArrows);
+            }
+            
+            function addFlows(layer, destinations, layerType) {
+                destinations.forEach(dest => {
+                    const flowGraphics = createFlowGraphic(californiaCoords, dest.coords, dest, layerType);
+                    flowGraphics.forEach(g => layer.add(g));
+                    layer.add(createDestinationGraphic(dest.coords, dest));
+                });
+            }
+            
+            function initializeFlows() {
+                allFlowPaths = [];
+                addFlows(flowLayers.domestic, domesticDestinations, 'domestic');
+                addFlows(flowLayers.exports, exportDestinations, 'exports');
+                flowLayers.origins.add(createOriginMarker());
+                initArrowPositions();
+                animateArrows();
+                document.getElementById('loading').style.display = 'none';
+            }
+            
+            const tooltip = document.getElementById('flowTooltip');
+            
+            function showTooltip(data, screenPoint) {
+                document.getElementById('tooltipTitle').textContent = data.name;
+                document.getElementById('tooltipTons').textContent = formatTonnage(data.tons);
+                document.getElementById('tooltipValue').textContent = formatValue(data.value);
+                document.getElementById('tooltipMode').textContent = formatMode(data.mode);
+                
+                const barsContainer = document.getElementById('commodityBars');
+                barsContainer.innerHTML = '';
+                
+                if (data.commodities && showCommodities) {
+                    Object.entries(data.commodities)
+                        .sort((a, b) => b[1] - a[1])
+                        .forEach(([name, pct]) => {
+                            const color = commodityColors[name] || '#888';
+                            barsContainer.innerHTML += `
+                                <div class="commodity-bar">
+                                    <span class="commodity-name">${name}</span>
+                                    <div class="commodity-bar-track">
+                                        <div class="commodity-bar-fill" style="width: ${pct}%; background: ${color};"></div>
+                                    </div>
+                                    <span class="commodity-pct">${pct}%</span>
+                                </div>
+                            `;
+                        });
+                    document.getElementById('tooltipCommodities').classList.remove('hidden');
+                } else {
+                    document.getElementById('tooltipCommodities').classList.add('hidden');
+                }
+                
+                let left = screenPoint.x + 15;
+                let top = screenPoint.y + 15;
+                if (left + 300 > window.innerWidth) left = screenPoint.x - 300 - 15;
+                if (top + 350 > window.innerHeight) top = screenPoint.y - 350 - 15;
+                
+                tooltip.style.left = left + 'px';
+                tooltip.style.top = top + 'px';
+                tooltip.classList.add('visible');
+            }
+            
+            function hideTooltip() { tooltip.classList.remove('visible'); }
+            
+            window.setView = function(viewType) {
+                document.querySelectorAll('.toggle-btn').forEach(btn => btn.classList.remove('active'));
+                document.querySelector(`[data-view="${viewType}"]`).classList.add('active');
+                
+                if (animationFrame) cancelAnimationFrame(animationFrame);
+                allFlowPaths = [];
+                flowLayers.arrows.removeAll();
+                
+                const configs = {
+                    all: { layers: ['domestic', 'exports'], center: [-110, 38], zoom: 4 },
+                    domestic: { layers: ['domestic'], center: [-105, 40], zoom: 4 },
+                    exports: { layers: ['exports'], center: [-120, 30], zoom: 3 }
+                };
+                
+                const config = configs[viewType];
+                flowLayers.domestic.visible = config.layers.includes('domestic');
+                flowLayers.exports.visible = config.layers.includes('exports');
+                
+                // Rebuild paths for visible layers
+                if (config.layers.includes('domestic')) {
+                    domesticDestinations.forEach(dest => {
+                        const path = createCurvedLine(californiaCoords, dest.coords);
+                        const width = Math.max(2, Math.log10(dest.tons) * 2.5);
+                        const colorSet = colors[dest.mode] || colors.Truck;
+                        allFlowPaths.push({ path, data: dest, color: colorSet.arrow, width, layerType: 'domestic' });
+                    });
+                }
+                
+                if (config.layers.includes('exports')) {
+                    exportDestinations.forEach(dest => {
+                        let path;
+                        if (dest.usePacificRoute) {
+                            path = createPacificPath(dest.coords).combined;
+                        } else {
+                            path = createCurvedLine(californiaCoords, dest.coords);
+                        }
+                        const width = Math.max(2, Math.log10(dest.tons) * 2.5);
+                        const colorSet = colors[dest.mode] || colors.export;
+                        allFlowPaths.push({ path, data: dest, color: colorSet.arrow, width, layerType: 'exports' });
+                    });
+                }
+                
+                initArrowPositions();
+                animateArrows();
+                view.goTo({ center: config.center, zoom: config.zoom }, { duration: 1000 });
+            };
+            
+            view.when(function() {
+                initializeFlows();
+                
+                view.on("pointer-move", function(event) {
+                    view.hitTest(event).then(function(response) {
+                        const result = response.results.find(r => 
+                            r.graphic?.attributes?.isFlow || r.graphic?.attributes?.isDestination
+                        );
+                        
+                        if (result) {
+                            showTooltip(result.graphic.attributes, event);
+                            document.body.style.cursor = 'pointer';
+                        } else {
+                            hideTooltip();
+                            document.body.style.cursor = 'default';
+                        }
+                    });
+                });
+                
+                view.on("pointer-leave", hideTooltip);
+            });
+        });
+    </script>
+</body>
+</html>
